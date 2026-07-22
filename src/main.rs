@@ -1,3 +1,7 @@
+mod camera;
+mod canvas_item;
+mod scene;
+
 // Import necessary libraries
 use eframe::egui;
 fn main() -> eframe::Result<()>{
