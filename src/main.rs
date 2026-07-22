@@ -4,6 +4,9 @@ mod scene;
 
 // Import necessary libraries
 use eframe::egui;
+use crate::camera::Camera;
+use crate::scene::{InteractionState, Scene};
+
 fn main() -> eframe::Result<()>{
     // Native options configures the OS window, InitialSize, whether it's resizable, transparency, always on top, decorations, etc
     let native_options = eframe::NativeOptions::default();
@@ -18,15 +21,23 @@ fn main() -> eframe::Result<()>{
 }
 
 // Empty Struct, Default auto generates a constructor
-#[derive(Default)]
+
 struct MainApp {
     texture: Option<egui::TextureHandle>,
+    scene: Scene,
+    camera: Camera,
+    interaction: InteractionState
 }
 
 impl MainApp {
     // Builds default
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        Self::default()
+        Self{
+            scene: Scene::default(),
+            camera: Camera{ pan: egui::Vec2::ZERO, zoom: 1.0},
+            interaction: InteractionState::Idle,
+            texture: None
+        }
     }
 
     fn load_texture(&mut self, ctx: &egui::Context){

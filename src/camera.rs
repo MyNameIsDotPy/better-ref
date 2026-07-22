@@ -1,7 +1,7 @@
 use eframe::egui;
 pub struct Camera{
-    pan: egui::Vec2,
-    zoom: f32
+    pub pan: egui::Vec2,
+    pub zoom: f32
 }
 
 impl Camera {
