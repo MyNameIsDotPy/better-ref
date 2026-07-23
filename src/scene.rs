@@ -75,6 +75,14 @@ impl Scene {
             .map(|it| it.id)
     }
 
+    /// Handle de resize (si hay alguno) bajo `world_pos`, solo entre los items seleccionados.
+    pub fn handle_at(&self, world_pos: egui::Pos2, threshold: f32) -> Option<(u64, ResizeHandle)> {
+        self.items
+            .iter()
+            .filter(|it| it.selected)
+            .find_map(|it| it.edge_handle_at(world_pos, threshold).map(|handle| (it.id, handle)))
+    }
+
     /// Dibuja todos los items en orden de z_order (no decide nada de interacción).
     pub fn draw(&self, ui: &egui::Ui, camera: &Camera, viewport_center: egui::Pos2) {
         let mut ordered: Vec<&CanvasItem> = self.items.iter().collect();
@@ -94,6 +102,7 @@ pub enum InteractionState {
     RubberBandSelecting { start_world: egui::Pos2 },
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ResizeHandle {
     TopLeft, TopRight, BottomLeft, BottomRight,
     Top, Bottom, Left, Right,
