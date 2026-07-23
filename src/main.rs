@@ -4,12 +4,26 @@ mod scene;
 
 use eframe::egui;
 use camera::Camera;
-use scene::{InteractionState, Scene};
+use scene::{InteractionState, ResizeHandle, Scene};
 
 const ZOOM_SPEED: f32 = 0.001;
 const GRID_SPACING: f32 = 50.0;
 const GRID_DOT_RADIUS: f32 = 1.5;
 const MAX_GRID_DOTS: usize = 20_000;
+const EDGE_HOVER_PX: f32 = 6.0;
+
+fn cursor_icon_for_handle(handle: ResizeHandle) -> egui::CursorIcon {
+    match handle {
+        ResizeHandle::TopLeft => egui::CursorIcon::ResizeNorthWest,
+        ResizeHandle::TopRight => egui::CursorIcon::ResizeNorthEast,
+        ResizeHandle::BottomLeft => egui::CursorIcon::ResizeSouthWest,
+        ResizeHandle::BottomRight => egui::CursorIcon::ResizeSouthEast,
+        ResizeHandle::Top => egui::CursorIcon::ResizeNorth,
+        ResizeHandle::Bottom => egui::CursorIcon::ResizeSouth,
+        ResizeHandle::Left => egui::CursorIcon::ResizeWest,
+        ResizeHandle::Right => egui::CursorIcon::ResizeEast,
+    }
+}
 
 fn main() -> eframe::Result<()> {
     let native_options = eframe::NativeOptions::default();
@@ -71,6 +85,12 @@ impl MainApp {
         }
 
         let world_pos = self.camera.screen_to_world(screen_pos, viewport_center);
+        let threshold = EDGE_HOVER_PX / self.camera.zoom;
+        if let Some((id, handle)) = self.scene.handle_at(world_pos, threshold) {
+            self.interaction = InteractionState::ResizingItem { id, handle };
+            return;
+        }
+
         if let Some(id) = self.scene.point_in_item(world_pos) {
             self.scene.bring_to_front(id);
             self.scene.select_only(id);
@@ -99,9 +119,16 @@ impl MainApp {
                     }
                 }
             }
+            InteractionState::ResizingItem { id, handle } => {
+                if let Some(current) = response.interact_pointer_pos() {
+                    let world_pos = self.camera.screen_to_world(current, viewport_center);
+                    if let Some(item) = self.scene.get_mut(id) {
+                        item.resize_to(handle, world_pos);
+                    }
+                }
+            }
             InteractionState::RubberBandSelecting { .. }
             | InteractionState::Idle
-            | InteractionState::ResizingItem { .. }
             | InteractionState::RotatingItem { .. } => {}
         }
     }
@@ -129,6 +156,22 @@ impl MainApp {
                     egui::StrokeKind::Middle,
                 );
             }
+        }
+    }
+
+    fn update_hover_cursor(&self, ui: &egui::Ui, response: &egui::Response, viewport_center: egui::Pos2) {
+        if let InteractionState::ResizingItem { handle, .. } = self.interaction {
+            ui.ctx().set_cursor_icon(cursor_icon_for_handle(handle));
+            return;
+        }
+        if !matches!(self.interaction, InteractionState::Idle) {
+            return;
+        }
+        let Some(hover_pos) = response.hover_pos() else { return };
+        let world_pos = self.camera.screen_to_world(hover_pos, viewport_center);
+        let threshold = EDGE_HOVER_PX / self.camera.zoom;
+        if let Some((_, handle)) = self.scene.handle_at(world_pos, threshold) {
+            ui.ctx().set_cursor_icon(cursor_icon_for_handle(handle));
         }
     }
 
@@ -189,6 +232,8 @@ impl eframe::App for MainApp {
             if response.drag_stopped() {
                 self.finish_interaction(&response, viewport_center);
             }
+
+            self.update_hover_cursor(ui, &response, viewport_center);
 
             self.draw_background(ui, viewport_center);
             self.scene.draw(ui, &self.camera, viewport_center);
